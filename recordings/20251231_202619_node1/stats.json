@@ -1,0 +1,49 @@
+{
+  "utc": "2026-01-01T01:33:33Z",
+  "nodes": [
+    {
+      "node_id": 1,
+      "last_scan_seq": 5862,
+      "last_scan_pc_t_ms": 1767231213471,
+      "last_meta_seq": 5862,
+      "last_meta_pc_t_ms": 1767231213467
+    }
+  ],
+  "counters": {
+    "udp_packets": 3011,
+    "udp_scans": 1036,
+    "udp_timeouts": 66,
+    "udp_bad": 0,
+    "mqtt_meta_rows": 1036,
+    "mqtt_bad_size": 0,
+    "mqtt_ack_rows": 8,
+    "mqtt_cmd_sent": 8,
+    "rec_queue_drops": 0,
+    "rec_scans_written": 926,
+    "rec_parts_written": 8,
+    "rec_meta_rows_written": 926
+  },
+  "recording": {
+    "active": false,
+    "node_id": 1,
+    "session_dir": "recordings\\20251231_202619_node1",
+    "elapsed_s": 434.061,
+    "chunk_s": 60,
+    "part_idx": 8,
+    "final": true
+  },
+  "replay": {
+    "loaded": false,
+    "session_dir": "",
+    "node_id": 1,
+    "n_parts": 0,
+    "playing": false,
+    "speed": 1.0
+  },
+  "cfg": {
+    "mqtt_host": "192.168.74.140",
+    "udp_bind": "0.0.0.0",
+    "udp_port": 5005,
+    "recordings_dir": "recordings"
+  }
+}

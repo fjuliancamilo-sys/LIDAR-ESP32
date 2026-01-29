@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Mini RoboStudio – LiDAR (Single Node)</title>
+  <style>
+    :root{
+      --bg:#f7f7f9; --panel:#ffffff; --text:#111827; --muted:#6b7280;
+      --border:#e5e7eb; --accent:#2563eb; --ok:#059669; --bad:#dc2626;
+    }
+    body{ margin:0; font-family:system-ui,Segoe UI,Roboto,Arial; color:var(--text); background:var(--bg); }
+    .wrap{ display:flex; gap:14px; padding:14px; }
+    .left{ flex: 0 0 380px; display:flex; flex-direction:column; gap:12px; }
+    .right{ flex:1; display:flex; flex-direction:column; gap:12px; min-width:560px; }
+    .card{
+      background:var(--panel); border:1px solid var(--border); border-radius:12px;
+      padding:12px; box-shadow:0 2px 10px rgba(0,0,0,.04);
+    }
+    .title{ font-weight:700; margin:0 0 10px 0; }
+    .row{ display:flex; gap:8px; align-items:center; margin:6px 0; }
+    label{ font-size:12px; color:var(--muted); width:130px; }
+    input, select, button{
+      font-size:13px; padding:7px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;
+    }
+    input[type="number"]{ width:120px; }
+    input[type="text"]{ flex:1; }
+    button{ cursor:pointer; }
+    button.primary{ background:var(--accent); border-color:var(--accent); color:#fff; }
+    button.ghost{ background:#fff; }
+    button:disabled{ opacity:.6; cursor:not-allowed; }
+    .pill{
+      display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; border:1px solid var(--border);
+      background:#fff;
+    }
+    .pill.ok{ border-color:rgba(5,150,105,.35); color:var(--ok); }
+    .pill.bad{ border-color:rgba(220,38,38,.35); color:var(--bad); }
+    .statusline{ font-size:12px; color:var(--muted); }
+    .small{ font-size:12px; color:var(--muted); }
+    canvas{ width:100%; height:auto; border:1px solid var(--border); border-radius:12px; background:#fff; }
+    pre{
+      background:#0b1020; color:#e5e7eb; padding:10px; border-radius:10px; overflow:auto; max-height:280px;
+      font-size:12px; line-height:1.35;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="left">
+
+      <div class="card">
+        <h3 class="title">Conexión</h3>
+
+        <div class="row">
+          <label>API base</label>
+          <input id="apiBase" type="text" value="http://localhost:8000"/>
+        </div>
+
+        <div class="row">
+          <label>node_id</label>
+          <input id="nodeId" type="number" value="1" min="1" max="64"/>
+        </div>
+
+        <div class="row">
+          <label>src (WS)</label>
+          <select id="srcSel">
+            <option value="auto" selected>auto</option>
+            <option value="live">live</option>
+            <option value="replay">replay</option>
+          </select>
+        </div>
+
+        <div class="row">
+          <button id="btnConnect" class="primary">Connect</button>
+          <button id="btnDisconnect" class="ghost" disabled>Disconnect</button>
+          <span id="wsPill" class="pill bad">WS: off</span>
+        </div>
+
+        <div class="row">
+          <label>Fuente efectiva</label>
+          <span id="effSrc" class="pill">—</span>
+          <span class="small" id="effNote">(auto = replay si active)</span>
+        </div>
+
+        <div class="row">
+          <label>Stride</label>
+          <input id="stride" type="number" value="1" min="1" max="20"/>
+          <label style="width:90px;">Max pts</label>
+          <input id="maxPts" type="number" value="800" min="50" max="5000"/>
+        </div>
+
+        <div class="row">
+          <label>Min range (mm)</label>
+          <input id="minR" type="number" value="150" min="0" max="12000"/>
+        </div>
+
+        <div class="row">
+          <label>Max range (mm)</label>
+          <input id="maxR" type="number" value="4000" min="500" max="20000"/>
+        </div>
+
+        <div class="row">
+          <label>Min quality</label>
+          <input id="minQ" type="number" value="10" min="0" max="255"/>
+        </div>
+
+        <div class="statusline">
+          Último frame: <span id="lastFrame">—</span> |
+          npts: <span id="lastNpts">—</span> |
+          tiny_drops: <span id="dropTiny">0</span>
+        </div>
+        <div class="small" style="margin-top:6px;">
+          Anti-parpadeo: si el frame filtrado queda por debajo del umbral, la nube anterior se conserva.
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="title">Recording</h3>
+        <div class="row">
+          <label>session_id</label>
+          <input id="recSid" type="text" value="prueba03"/>
+        </div>
+        <div class="row">
+          <button id="btnRecStart" class="primary">Start</button>
+          <button id="btnRecStop" class="ghost">Stop</button>
+        </div>
+        <div class="small">Salida: recordings/&lt;session_id&gt;/meta.csv + scans_partXXXX.npz + stats.json</div>
+      </div>
+
+      <div class="card">
+        <h3 class="title">Replay</h3>
+        <div class="row">
+          <button id="btnListSessions" class="ghost">List sessions</button>
+          <select id="sessionList" style="flex:1;"></select>
+        </div>
+
+        <div class="row">
+          <button id="btnReplayLoad" class="primary">Load</button>
+          <button id="btnReplayPlay" class="ghost">Play</button>
+          <button id="btnReplayPause" class="ghost">Pause</button>
+          <button id="btnReplayResume" class="ghost">Resume</button>
+          <button id="btnReplayStop" class="ghost">Stop</button>
+        </div>
+
+        <div class="row">
+          <label>Speed</label>
+          <select id="speedSel">
+            <option value="0.5">0.5x</option>
+            <option value="1" selected>1x</option>
+            <option value="2">2x</option>
+            <option value="4">4x</option>
+          </select>
+
+          <label style="width:70px;">Seek idx</label>
+          <input id="seekIdx" type="number" value="0" min="0" style="width:120px;"/>
+          <button id="btnSeek" class="ghost">Go</button>
+        </div>
+
+        <div class="row">
+          <label>Upload ZIP</label>
+          <input id="zipFile" type="file" accept=".zip" style="flex:1;"/>
+        </div>
+        <div class="row">
+          <button id="btnUploadZip" class="ghost">Upload</button>
+          <span class="small" id="uploadInfo"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="title">Status (/status)</h3>
+        <pre id="statusPre">—</pre>
+      </div>
+
+    </div>
+
+    <div class="right">
+      <div class="card">
+        <h3 class="title">Polar Viewer</h3>
+        <canvas id="cv" width="900" height="900"></canvas>
+        <div class="small" style="margin-top:8px;">
+          Consejo: max_range=4000 mm para grilla 1–4 m legible. Ajusta stride/maxPts para performance.
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+(() => {
+  // -------- Helpers --------
+  const $ = (id) => document.getElementById(id);
+  const nowStr = () => new Date().toLocaleTimeString();
+
+  function apiBase() { return $("apiBase").value.replace(/\/+$/,''); }
+  function wsUrl(path) {
+    const u = new URL(apiBase());
+    const proto = (u.protocol === "https:") ? "wss:" : "ws:";
+    return `${proto}//${u.host}${path}`;
+  }
+
+  async function jget(path){
+    const r = await fetch(`${apiBase()}${path}`);
+    if(!r.ok) throw new Error(`${path} -> ${r.status}`);
+    return await r.json();
+  }
+  async function jpost(path){
+    const r = await fetch(`${apiBase()}${path}`, {method:"POST"});
+    if(!r.ok) throw new Error(`${path} -> ${r.status}`);
+    return await r.json();
+  }
+  async function jpostForm(path, form){
+    const r = await fetch(`${apiBase()}${path}`, {method:"POST", body: form});
+    if(!r.ok) throw new Error(`${path} -> ${r.status}`);
+    return await r.json();
+  }
+
+  // -------- Binary parse (frame canónico) --------
+  // Frame esperado del backend:
+  //   header 8 bytes: t_ms(u32le) + npts(u16le) + reserved(u16le)
+  //   luego N puntos de 5 bytes: angle_q6(u16le), dist_q2(u16le), q(u8)
+  function u16le(dv, off){ return dv.getUint16(off, true); }
+  function u32le(dv, off){ return dv.getUint32(off, true); }
+
+  function parseScan(buf){
+    const dv = new DataView(buf);
+    if(buf.byteLength < 8) return { t_ms: 0, n_raw: 0, pts: [] };
+
+    const t_ms = u32le(dv, 0);
+    const n_hdr = u16le(dv, 4);
+    const rem = buf.byteLength - 8;
+    const n_calc = (rem >= 0 && rem % 5 === 0) ? (rem/5) : 0;
+    const n = (n_hdr > 0 && n_hdr <= n_calc) ? n_hdr : n_calc;
+
+    const pts = new Array(n);
+    let p = 8;
+    for(let i=0;i<n;i++){
+      const ang_q6 = dv.getUint16(p, true); p += 2;
+      const dist_q2 = dv.getUint16(p, true); p += 2;
+      const q = dv.getUint8(p); p += 1;
+      pts[i] = {
+        ang_deg: ang_q6 / 64.0,
+        dist_mm: dist_q2 / 4.0,
+        q
+      };
+    }
+    return { t_ms, n_raw: n, pts };
+  }
+
+  // -------- Canvas --------
+  const cv = $("cv");
+  const ctx = cv.getContext("2d");
+
+  function drawGrid(maxRmm){
+    const w = cv.width, h = cv.height;
+    const cx = w/2, cy = h/2;
+    ctx.clearRect(0,0,w,h);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0,0,w,h);
+
+    const maxRm = Math.max(0.5, maxRmm/1000.0);
+    const R = Math.min(cx, cy) * 0.92;
+
+    // rings
+    ctx.strokeStyle = "rgba(17,24,39,0.12)";
+    ctx.lineWidth = 1;
+    ctx.font = "14px system-ui";
+    ctx.fillStyle = "rgba(17,24,39,0.55)";
+
+    const rings = Math.floor(maxRm);
+    for(let m=1;m<=rings;m++){
+      const rr = (m/maxRm)*R;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rr, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.fillText(`${m} m`, cx + rr + 6, cy - 6);
+    }
+
+    // axes
+    ctx.strokeStyle = "rgba(17,24,39,0.18)";
+    ctx.beginPath(); ctx.moveTo(cx-R, cy); ctx.lineTo(cx+R, cy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx, cy-R); ctx.lineTo(cx, cy+R); ctx.stroke();
+
+    // labels
+    ctx.fillStyle = "rgba(17,24,39,0.60)";
+    ctx.fillText("0°",  cx+R+8, cy+4);
+    ctx.fillText("90°", cx-10,  cy-R-10);
+    ctx.fillText("180°",cx-R-34, cy+4);
+    ctx.fillText("270°",cx-16,  cy+R+18);
+  }
+
+  function plotPoints(points, maxRmm){
+    const w = cv.width, h = cv.height;
+    const cx = w/2, cy = h/2;
+    const maxRm = Math.max(0.5, maxRmm/1000.0);
+    const R = Math.min(cx, cy) * 0.92;
+
+    ctx.fillStyle = "rgba(37,99,235,0.85)";
+    for(const p of points){
+      const r = (p.dist_mm/1000.0) / maxRm * R;
+      const th = (p.ang_deg * Math.PI)/180.0;
+      const x = cx + r * Math.cos(th);
+      const y = cy - r * Math.sin(th);
+      ctx.fillRect(x, y, 2, 2);
+    }
+  }
+
+  // -------- Filters / anti-flicker --------
+  function filters(){
+    return {
+      stride: Math.max(1, parseInt($("stride").value || "1", 10)),
+      maxPts: Math.max(50, parseInt($("maxPts").value || "800", 10)),
+      minR: Math.max(0, parseFloat($("minR").value || "0")),
+      maxR: Math.max(100, parseFloat($("maxR").value || "4000")),
+      minQ: Math.max(0, parseInt($("minQ").value || "0", 10)),
+    };
+  }
+
+  function applyFilters(rawPts){
+    const f = filters();
+    const out = [];
+    for(let i=0;i<rawPts.length;i+=f.stride){
+      const p = rawPts[i];
+      if(p.q < f.minQ) continue;
+      if(p.dist_mm < f.minR || p.dist_mm > f.maxR) continue;
+      out.push(p);
+      if(out.length >= f.maxPts) break;
+    }
+    return out;
+  }
+
+  // umbral dinámico: 5% de maxPts pero al menos 40
+  function tinyThreshold(){
+    const f = filters();
+    return Math.max(40, Math.floor(0.05 * f.maxPts));
+  }
+
+  // -------- WS state --------
+  let ws = null;
+  let lastGoodPoints = [];
+  let dropTiny = 0;
+
+  function setWsPill(on){
+    const el = $("wsPill");
+    el.classList.toggle("ok", on);
+    el.classList.toggle("bad", !on);
+    el.textContent = on ? "WS: on" : "WS: off";
+  }
+
+  async function connectWS(){
+    const node = parseInt($("nodeId").value,10);
+    const src = $("srcSel").value;
+    const url = wsUrl(`/ws/scan/${node}?src=${encodeURIComponent(src)}`);
+
+    if(ws){ ws.close(); ws=null; }
+
+    ws = new WebSocket(url);
+    ws.binaryType = "arraybuffer";
+
+    ws.onopen = () => {
+      setWsPill(true);
+      $("btnConnect").disabled = true;
+      $("btnDisconnect").disabled = false;
+    };
+    ws.onclose = () => {
+      setWsPill(false);
+      $("btnConnect").disabled = false;
+      $("btnDisconnect").disabled = true;
+    };
+    ws.onerror = () => setWsPill(false);
+
+    ws.onmessage = (ev) => {
+      const buf = ev.data;
+      const parsed = parseScan(buf);
+      const fpts = applyFilters(parsed.pts);
+
+      $("lastFrame").textContent = nowStr();
+      $("lastNpts").textContent = `${parsed.n_raw} raw / ${fpts.length} filt`;
+
+      if(fpts.length < tinyThreshold()){
+        dropTiny++;
+        $("dropTiny").textContent = `${dropTiny}`;
+        // anti-parpadeo: no reemplazamos la nube
+      } else {
+        lastGoodPoints = fpts;
+      }
+
+      drawGrid(filters().maxR);
+      plotPoints(lastGoodPoints, filters().maxR);
+    };
+  }
+
+  function disconnectWS(){
+    if(ws){ ws.close(); ws=null; }
+  }
+
+  // -------- Status poll + effective src indicator --------
+  let lastStatus = null;
+
+  function setEffSrcUI(st){
+    const sel = $("srcSel").value;
+    if(sel === "live"){ $("effSrc").textContent = "live"; return; }
+    if(sel === "replay"){ $("effSrc").textContent = "replay"; return; }
+    // auto
+    const eff = (st && st.replay && st.replay.active) ? "replay" : "live";
+    $("effSrc").textContent = eff;
+  }
+
+  async function pollStatus(){
+    try{
+      const st = await jget("/status");
+      lastStatus = st;
+      $("statusPre").textContent = JSON.stringify(st, null, 2);
+      setEffSrcUI(st);
+
+      // si estamos en auto y cambia el estado replay.active, el backend ya conmuta.
+      // aquí solo reflejamos en UI.
+    }catch(e){
+      $("statusPre").textContent = `ERROR /status: ${e}`;
+    }
+  }
+
+  // -------- Record/Replay controls --------
+  async function listSessions(){
+    const d = await jget("/record/list");
+    const sel = $("sessionList");
+    sel.innerHTML = "";
+    (d.sessions || []).forEach(s => {
+      const opt = document.createElement("option");
+      opt.value = s; opt.textContent = s;
+      sel.appendChild(opt);
+    });
+  }
+
+  // -------- Wire UI --------
+  $("btnConnect").onclick = connectWS;
+  $("btnDisconnect").onclick = disconnectWS;
+
+  $("srcSel").onchange = async () => {
+    // reconectar para src live/replay explícito (auto no es obligatorio, pero es consistente)
+    setEffSrcUI(lastStatus);
+    if(ws) await connectWS();
+  };
+
+  $("btnRecStart").onclick = async () => {
+    const sid = $("recSid").value.trim();
+    if(!sid) return;
+    await jpost(`/record/start?session_id=${encodeURIComponent(sid)}`);
+    await pollStatus();
+    await listSessions();
+  };
+
+  $("btnRecStop").onclick = async () => {
+    await jpost(`/record/stop`);
+    await pollStatus();
+    await listSessions();
+  };
+
+  $("btnListSessions").onclick = async () => { await listSessions(); };
+
+  $("btnReplayLoad").onclick = async () => {
+    const sid = $("sessionList").value || $("recSid").value.trim();
+    if(!sid) return;
+    await jpost(`/replay/load?session_id=${encodeURIComponent(sid)}`);
+    await pollStatus();
+  };
+
+  $("btnReplayPlay").onclick = async () => { await jpost(`/replay/play`); await pollStatus(); };
+  $("btnReplayPause").onclick = async () => { await jpost(`/replay/pause`); await pollStatus(); };
+  $("btnReplayResume").onclick = async () => { await jpost(`/replay/resume`); await pollStatus(); };
+  $("btnReplayStop").onclick = async () => { await jpost(`/replay/stop`); await pollStatus(); };
+
+  $("speedSel").onchange = async () => {
+    const sp = $("speedSel").value; // usa punto decimal
+    await jpost(`/replay/speed?speed=${encodeURIComponent(sp)}`);
+    await pollStatus();
+  };
+
+  $("btnSeek").onclick = async () => {
+    const idx = parseInt($("seekIdx").value, 10) || 0;
+    await jpost(`/replay/seek?idx=${idx}`);
+    await pollStatus();
+  };
+
+  $("btnUploadZip").onclick = async () => {
+    const f = $("zipFile").files?.[0];
+    if(!f) return;
+    $("uploadInfo").textContent = "Uploading...";
+    const form = new FormData();
+    form.append("file", f);
+    const r = await jpostForm("/replay/upload_zip", form);
+    $("uploadInfo").textContent = `OK: ${r.session_id}`;
+    await listSessions();
+    await pollStatus();
+  };
+
+  // start
+  drawGrid(parseFloat($("maxR").value));
+  setWsPill(false);
+  pollStatus();
+  setInterval(pollStatus, 1000);
+})();
+</script>
+</body>
+</html>

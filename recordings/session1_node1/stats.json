@@ -1,0 +1,12 @@
+{
+  "stats": {
+    "n_scans": 49,
+    "n_meta_rows": 49,
+    "duration_s": 21.248,
+    "scan_rate_hz_pc": 2.306099397590361,
+    "mean_npts": 642.5918367346939,
+    "bytes_scans_bin": 110971,
+    "missing_seq_est": 0,
+    "chunk_scans": 60
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "session_id": "20260106_160747_node1",
+  "node_id": 1,
+  "n_scans": 55,
+  "duration_s": 22.483,
+  "chunk_scans": 60,
+  "parts": [
+    "scans_part0001.npz"
+  ],
+  "bytes_scans_blob": 173415,
+  "generated_utc": "2026-01-06T21:08:10Z"
+}

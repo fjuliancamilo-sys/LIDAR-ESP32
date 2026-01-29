@@ -1,0 +1,27 @@
+{
+  "format": "session_folder_v1",
+  "created_utc": "2025-12-31T00:40:05Z",
+  "config": {
+    "node_id": 1,
+    "udp_bind": "0.0.0.0",
+    "udp_port": 5005,
+    "mqtt_enabled": true,
+    "mqtt_host": "192.168.74.140",
+    "mqtt_port": 1883,
+    "mqtt_topic": "lidar/bin"
+  },
+  "files": {
+    "meta_csv": "meta.csv",
+    "scans_bin": "scans.bin",
+    "index_npz": "index.npz"
+  },
+  "stats": {
+    "n_scans": 76,
+    "n_meta_rows": 78,
+    "duration_s": 29.937,
+    "scan_rate_hz_pc": 2.5386645288439054,
+    "mean_npts": 638.1447368421053,
+    "bytes_scans_bin": 242495,
+    "missing_seq_est": 0
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "format": "session_folder_v1",
+  "created_utc": "2025-12-31T03:07:44Z",
+  "files": {
+    "meta_csv": "meta.csv",
+    "scans_bin": "scans.bin",
+    "index_npz": "index.npz"
+  },
+  "stats": {
+    "n_scans": 74,
+    "n_meta_rows": 74,
+    "duration_s": 29.558,
+    "scan_rate_hz_pc": 2.5035523377765747,
+    "mean_npts": 606.2297297297297,
+    "bytes_scans_bin": 224305,
+    "missing_seq_est": 0,
+    "drop_scan_writes": 0,
+    "drop_meta_writes": 0
+  }
+}
